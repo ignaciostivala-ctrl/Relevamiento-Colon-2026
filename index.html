@@ -170,7 +170,6 @@
     overflow:visible; width:100%;
   }
   .panels.compact .panel h2{font-size:12.5px; margin-bottom:12px;}
-  .panels.compact #popList{max-height:280px;}
   .panels.compact .donut-wrap{width:150px; height:150px; margin:10px auto 12px; display:block;}
   .panels.compact .donut-hole .big{font-size:17px;}
   .panels.compact .legend-row{margin-top:12px; font-size:12px;}
@@ -181,7 +180,7 @@
   }
 
   /* POPULATION BAR LIST (sin dependencias externas) */
-  #popList{display:flex; flex-direction:column; gap:9px; max-height:380px; overflow-y:auto; padding-right:4px;}
+  #popList{display:flex; flex-direction:column; gap:9px; padding-right:4px;}
   .poprow{display:grid; grid-template-columns:118px 1fr 62px; align-items:center; gap:10px;}
   .poprow-label{font-size:13px; color:#c9d3f5; text-transform:capitalize; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
   .poprow-barbg{height:9px; border-radius:5px; background:rgba(255,255,255,0.07); overflow:hidden;}
@@ -527,6 +526,21 @@
       <h2 class="section-title grad-oportunidad">Oportunidad de acción política</h2>
       <p class="section-sub">Líneas de intervención sugeridas por localidad, a partir del relato de gobierno y el flanco opositor detectado.</p>
     </div>
+
+    <div class="controls">
+      <div class="controls-left">
+        <input class="search" id="oportunidadSearchInput" placeholder="Buscar localidad, intendente o partido...">
+        <div class="chip-group" id="oportunidadChips">
+          <div class="chip active" data-f="Todos">Todos</div>
+          <div class="chip" data-f="Gobierno">Gobierno</div>
+          <div class="chip" data-f="Oposición">Oposición</div>
+          <div class="chip" data-f="Aliado">Aliado</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="count-note">Mostrando <b id="oportunidadCountShown">0</b> de <b id="oportunidadCountTotal">0</b> localidades</div>
+
     <div id="oportunidadGrid"></div>
   </section>
 
@@ -737,11 +751,25 @@ function renderTable(rows){
 }
 
 /* ---------- TAB 3: OPORTUNIDAD DE ACCIÓN ---------- */
-function renderOportunidad(){
-  const conDato = DATA.filter(d=>!isPending(d.oportunidad));
-  const sinDato = DATA.filter(d=>isPending(d.oportunidad));
+let oportunidadState = {q:"", filter:"Todos"};
+
+function applyOportunidadState(){
+  const rows = DATA.filter(d=>{
+    const matchesQ = !oportunidadState.q || (d.localidad+" "+d.intendente+" "+d.partido).toLowerCase().includes(oportunidadState.q);
+    const matchesF = oportunidadState.filter==="Todos" || d.status===oportunidadState.filter;
+    return matchesQ && matchesF;
+  });
+  renderOportunidad(rows);
+}
+
+function renderOportunidad(rows){
+  const base = rows || DATA;
+  document.getElementById('oportunidadCountShown').textContent = base.length;
+  document.getElementById('oportunidadCountTotal').textContent = DATA.length;
+  const conDato = base.filter(d=>!isPending(d.oportunidad));
+  const sinDato = base.filter(d=>isPending(d.oportunidad));
   const ordered = [...conDato, ...sinDato];
-  document.getElementById('oportunidadGrid').innerHTML = ordered.map(d=>{
+  document.getElementById('oportunidadGrid').innerHTML = ordered.length ? ordered.map(d=>{
     const pend = isPending(d.oportunidad);
     return `
     <div class="opo-card ${pend?'is-pending':''}" style="--status-color:${STATUS_COLOR[d.status]||'var(--muted)'}" data-idx="${DATA.indexOf(d)}">
@@ -759,7 +787,7 @@ function renderOportunidad(){
         <div><b>Oposición:</b> ${isPending(d.argumentoOpositor)?'sin datos':d.argumentoOpositor}</div>
       </div>
     </div>`;
-  }).join('');
+  }).join('') : '<div class="empty-state">No se encontraron localidades con esos filtros.</div>';
   document.querySelectorAll('#oportunidadGrid .opo-card').forEach(c=>c.addEventListener('click',()=>openModal(DATA[c.dataset.idx])));
 }
 
@@ -821,6 +849,17 @@ document.getElementById('btnTable').addEventListener('click', ()=>{
   document.getElementById('tableWrap').style.display='block';
 });
 
+/* ---------- CONTROLS WIRING (tab Oportunidad de acción) ---------- */
+document.getElementById('oportunidadSearchInput').addEventListener('input', e=>{ oportunidadState.q = e.target.value.toLowerCase(); applyOportunidadState(); });
+document.querySelectorAll('#oportunidadChips .chip').forEach(chip=>{
+  chip.addEventListener('click', ()=>{
+    document.querySelectorAll('#oportunidadChips .chip').forEach(c=>c.classList.remove('active'));
+    chip.classList.add('active');
+    oportunidadState.filter = chip.dataset.f;
+    applyOportunidadState();
+  });
+});
+
 /* ---------- MAIN TABS WIRING (4 secciones) ---------- */
 document.querySelectorAll('.maintab').forEach(btn=>{
   btn.addEventListener('click', ()=>{
@@ -865,7 +904,7 @@ function onDatosOk(data){
   buildPopList();
   buildDonut();
   applyState();
-  renderOportunidad();
+  applyOportunidadState();
 
   document.getElementById('loadingOverlay').style.display = 'none';
 }
