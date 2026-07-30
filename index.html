@@ -311,6 +311,27 @@
   }
   .empty-state .big{font-size:32px; margin-bottom:10px;}
 
+  /* TAB Legislativas Nac. 2025 */
+  #legislativasGrid{display:grid; grid-template-columns:repeat(auto-fill,minmax(300px,1fr)); gap:16px;}
+  .leg-card{
+    background:var(--panel); border:1px solid var(--panel-border); border-radius:16px; padding:18px 20px;
+    border-left:3px solid var(--status-color, var(--lime));
+  }
+  .leg-top{display:flex; justify-content:space-between; align-items:flex-start; gap:8px; margin-bottom:6px;}
+  .leg-top h3{font-size:19px; font-weight:800; text-transform:capitalize;}
+  .leg-total{font-size:12px; color:var(--muted); margin-bottom:14px;}
+  .leg-bars{display:flex; flex-direction:column; gap:8px; margin-bottom:14px;}
+  .leg-row{display:grid; grid-template-columns:148px 1fr 50px; align-items:center; gap:8px;}
+  .leg-row-label{font-size:12.5px; color:#c9d3f5; display:flex; align-items:center; gap:6px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  .leg-row-label i{width:8px; height:8px; border-radius:3px; display:inline-block; flex:none;}
+  .leg-row-barbg{height:8px; border-radius:4px; background:rgba(255,255,255,0.07); overflow:hidden;}
+  .leg-row-barfill{height:100%; border-radius:4px; min-width:2px;}
+  .leg-row-val{font-size:12px; color:var(--muted); text-align:right; white-space:nowrap;}
+  .leg-diff{
+    font-size:13px; font-weight:700; padding:10px 12px; border-radius:10px; border:1px dashed;
+    text-align:center; line-height:1.4;
+  }
+
   /* TABLE VIEW */
   #tableWrap{display:none; overflow-x:auto; -webkit-overflow-scrolling:touch; border:1px solid var(--panel-border); border-radius:16px; background:var(--panel);}
   table{width:100%; border-collapse:collapse; font-size:13.5px; min-width:1100px;}
@@ -394,9 +415,12 @@
     .donut-wrap{width:150px; height:150px;}
     .panels.compact .donut-wrap{width:135px; height:135px; margin:8px auto 10px;}
 
-    #grid, #oportunidadGrid{grid-template-columns:1fr; gap:12px;}
-    .card, .opo-card{padding:16px 17px;}
-    .card-top h3, .opo-top h3{font-size:18px;}
+    #grid, #oportunidadGrid, #legislativasGrid{grid-template-columns:1fr; gap:12px;}
+    .card, .opo-card, .leg-card{padding:16px 17px;}
+    .card-top h3, .opo-top h3, .leg-top h3{font-size:18px;}
+    .leg-row{grid-template-columns:112px 1fr 42px; gap:6px;}
+    .leg-row-label{font-size:11.5px;}
+    .leg-row-val{font-size:11px;}
 
     #tableWrap{border-radius:12px;}
 
@@ -544,17 +568,28 @@
     <div id="oportunidadGrid"></div>
   </section>
 
-  <!-- ================= TAB 4: LEGISLATIVAS NAC. 2025 (vacío por ahora) ================= -->
+  <!-- ================= TAB 4: LEGISLATIVAS NAC. 2025 ================= -->
   <section class="page" id="page-legislativas">
     <div class="section-head">
       <h2 class="section-title grad-legislativas">Legislativas Nac. 2025</h2>
-      <p class="section-sub">Sección en preparación.</p>
+      <p class="section-sub">Resultados de la elección legislativa nacional 2025 por localidad, agregados a partir de los circuitos electorales correspondientes a cada una.</p>
     </div>
-    <div class="empty-state">
-      <div class="big">🗳️</div>
-      Esta sección todavía no tiene contenido cargado.<br>
-      Próximamente se va a sumar el análisis de las elecciones legislativas nacionales 2025 por localidad.
+
+    <div class="controls">
+      <div class="controls-left">
+        <input class="search" id="legislativasSearchInput" placeholder="Buscar localidad, intendente o partido...">
+        <div class="chip-group" id="legislativasChips">
+          <div class="chip active" data-f="Todos">Todos</div>
+          <div class="chip" data-f="Gobierno">Gobierno</div>
+          <div class="chip" data-f="Oposición">Oposición</div>
+          <div class="chip" data-f="Aliado">Aliado</div>
+        </div>
+      </div>
     </div>
+
+    <div class="count-note">Mostrando <b id="legislativasCountShown">0</b> de <b id="legislativasCountTotal">0</b> localidades</div>
+
+    <div id="legislativasGrid"></div>
   </section>
 
 </div>
@@ -791,6 +826,134 @@ function renderOportunidad(rows){
   document.querySelectorAll('#oportunidadGrid .opo-card').forEach(c=>c.addEventListener('click',()=>openModal(DATA[c.dataset.idx])));
 }
 
+/* ---------- TAB 4: LEGISLATIVAS NAC. 2025 ----------
+   Mapeo circuito electoral -> localidad. Es un mapeo geográfico/administrativo
+   fijo (no cambia), armado a partir del circuito asignado a cada localidad en
+   la hoja principal, más los circuitos "a"/"b" investigados para los casos de
+   localidades con más de un circuito (ej. La Calera = circuitos 28 y 28a).
+*/
+const LOCALIDAD_CIRCUITOS = {
+  "LA GRANJA": ["27"],
+  "LA CALERA": ["28","28a"],
+  "COLONIA CAROYA": ["29"],
+  "TINOCO": ["29a"],
+  "COLONIA TIROLESA": ["30"],
+  "EL MANZANO": ["31"],
+  "AGUA DE ORO": ["31a"],
+  "VILLA CERRO AZUL": ["31b"],
+  "ESTACION GENERAL PAZ": ["32"],
+  "JESUS MARIA": ["33"],
+  "COLONIA VICENTE AGÜERO": ["33a"],
+  "ESTACION JUAREZ CELMAN": ["34"],
+  "MALVINAS ARGENTINAS": ["35"],
+  "MI GRANJA": ["35a"],
+  "RIO CEBALLOS": ["37"],
+  "SALSIPUEDES": ["38"],
+  "UNQUILLO": ["40"],
+  "MENDIOLAZA": ["40a"],
+  "VILLA ALLENDE": ["41"],
+  "SALDAN": ["41a"]
+};
+
+const LEG_PARTIES = [
+  {key:'lla', label:'La Libertad Avanza', color:'#AF4178'},
+  {key:'pu', label:'Provincias Unidas', color:'#EB7F27'},
+  {key:'def', label:'Defendamos Córdoba', color:'#F7BE2B'},
+  {key:'fp', label:'Fuerza Patria', color:'#E2464C'},
+  {key:'otros', label:'Otros partidos', color:'#8d96ad'}
+];
+
+let LEG_DATA = [];
+let legState = {q:"", filter:"Todos"};
+
+function findLocalidadMeta(locUpper){
+  return DATA.find(d => d.localidad.toUpperCase() === locUpper) || {};
+}
+
+function parseLegislativas(rawRows){
+  // rawRows: array de arrays crudo de la hoja (fila 0 = encabezado).
+  // Por fila cada partido ocupa 2 columnas [%, votos]: [2..3]=LLA, [4..5]=PU,
+  // [8..9]=Def.Cba, [10..11]=Fuerza Patria, [12..13]=Otros. Se usan las de VOTOS (impares).
+  const circMap = {};
+  for (let i = 1; i < rawRows.length; i++){
+    const row = rawRows[i];
+    const label = (row[0] || '').toString();
+    if (!label || label.indexOf('-') === -1) continue;
+    const code = label.split('-')[0].trim().toLowerCase();
+    circMap[code] = {
+      lla: Number(row[3]) || 0,
+      pu: Number(row[5]) || 0,
+      def: Number(row[9]) || 0,
+      fp: Number(row[11]) || 0,
+      otros: Number(row[13]) || 0
+    };
+  }
+  const result = [];
+  Object.keys(LOCALIDAD_CIRCUITOS).forEach(loc=>{
+    const codes = LOCALIDAD_CIRCUITOS[loc];
+    const agg = {lla:0, pu:0, def:0, fp:0, otros:0};
+    codes.forEach(c=>{
+      const d = circMap[c];
+      if (d){ agg.lla+=d.lla; agg.pu+=d.pu; agg.def+=d.def; agg.fp+=d.fp; agg.otros+=d.otros; }
+    });
+    const total = agg.lla+agg.pu+agg.def+agg.fp+agg.otros;
+    if (!total) return;
+    const pct = {};
+    LEG_PARTIES.forEach(p=>{ pct[p.key] = agg[p.key]/total*100; });
+    result.push({
+      localidad: loc,
+      total: total,
+      votes: agg,
+      pct: pct,
+      diffPct: pct.lla - pct.pu,
+      diffVotes: agg.lla - agg.pu
+    });
+  });
+  return result;
+}
+
+function applyLegState(){
+  const rows = LEG_DATA.filter(r=>{
+    const meta = findLocalidadMeta(r.localidad);
+    const matchesQ = !legState.q || (r.localidad+" "+(meta.intendente||'')+" "+(meta.partido||'')).toLowerCase().includes(legState.q);
+    const matchesF = legState.filter==="Todos" || meta.status===legState.filter;
+    return matchesQ && matchesF;
+  });
+  renderLegislativas(rows);
+}
+
+function renderLegislativas(rows){
+  document.getElementById('legislativasCountShown').textContent = rows.length;
+  document.getElementById('legislativasCountTotal').textContent = LEG_DATA.length;
+  document.getElementById('legislativasGrid').innerHTML = rows.length ? rows.map(r=>{
+    const meta = findLocalidadMeta(r.localidad);
+    const statusColor = STATUS_COLOR[meta.status] || 'var(--muted)';
+    const diffPositive = r.diffPct >= 0;
+    const diffLabel = diffPositive ? 'La Libertad Avanza' : 'Provincias Unidas';
+    const diffColor = diffPositive ? '#AF4178' : '#EB7F27';
+    return `
+    <div class="leg-card" style="--status-color:${statusColor}">
+      <div class="leg-top">
+        <h3>${r.localidad.toLowerCase()}</h3>
+        <span class="status-pill ${meta.status||''}" style="margin:0">${meta.status||'—'}${meta.partido?' · '+meta.partido:''}</span>
+      </div>
+      <div class="leg-total">Total de votos (5 fuerzas): <b>${r.total.toLocaleString('es-AR')}</b></div>
+      <div class="leg-bars">
+        ${LEG_PARTIES.map(p=>`
+          <div class="leg-row">
+            <div class="leg-row-label"><i style="background:${p.color}"></i>${p.label}</div>
+            <div class="leg-row-barbg"><div class="leg-row-barfill" style="width:${r.pct[p.key].toFixed(1)}%; background:${p.color}"></div></div>
+            <div class="leg-row-val">${r.pct[p.key].toFixed(1).replace('.',',')}%</div>
+          </div>
+        `).join('')}
+      </div>
+      <div class="leg-diff" style="border-color:${diffColor}; color:${diffColor}">
+        Diferencial LLA vs. Pcias. Unidas: ${diffPositive?'+':''}${r.diffPct.toFixed(1).replace('.',',')} pts<br>(gana ${diffLabel})
+      </div>
+    </div>`;
+  }).join('') : '<div class="empty-state">No se encontraron localidades con esos filtros.</div>';
+}
+
 /* ---------- MODAL (detalle completo, todas las columnas) ---------- */
 function field(label, value){
   const pend = isPending(value);
@@ -860,6 +1023,17 @@ document.querySelectorAll('#oportunidadChips .chip').forEach(chip=>{
   });
 });
 
+/* ---------- CONTROLS WIRING (tab Legislativas Nac. 2025) ---------- */
+document.getElementById('legislativasSearchInput').addEventListener('input', e=>{ legState.q = e.target.value.toLowerCase(); applyLegState(); });
+document.querySelectorAll('#legislativasChips .chip').forEach(chip=>{
+  chip.addEventListener('click', ()=>{
+    document.querySelectorAll('#legislativasChips .chip').forEach(c=>c.classList.remove('active'));
+    chip.classList.add('active');
+    legState.filter = chip.dataset.f;
+    applyLegState();
+  });
+});
+
 /* ---------- MAIN TABS WIRING (4 secciones) ---------- */
 document.querySelectorAll('.maintab').forEach(btn=>{
   btn.addEventListener('click', ()=>{
@@ -905,6 +1079,8 @@ function onDatosOk(data){
   buildDonut();
   applyState();
   applyOportunidadState();
+  LEG_DATA = parseLegislativas((data && data.legislativas) || []);
+  applyLegState();
 
   document.getElementById('loadingOverlay').style.display = 'none';
 }
